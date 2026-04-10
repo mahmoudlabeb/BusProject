@@ -1,0 +1,203 @@
+﻿@model Bus_Booking_System.ViewModel.TripIndexVM
+
+<style>
+    /* تحسينات عامة للبطاقة */
+    .trip-card {
+        transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+        border: 1px solid #f1f5f9 !important;
+        background: #ffffff;
+        position: relative;
+    }
+
+        .trip-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
+            border-color: #0d6efd !important;
+        }
+
+    /* تصميم المسار (الخط المنقط) */
+    .route-wrapper {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 40px;
+    }
+
+    .route-line {
+        position: absolute;
+        width: 100%;
+        height: 2px;
+        background: repeating-linear-gradient(to right, #e2e8f0 0, #e2e8f0 5px, transparent 5px, transparent 10px);
+        z-index: 1;
+    }
+
+    .bus-icon-wrap {
+        position: relative;
+        z-index: 2;
+        background: #fff;
+        padding: 0 10px;
+        color: #64748b;
+        transition: transform 0.3s ease;
+    }
+
+    .trip-card:hover .bus-icon-wrap {
+        color: #0d6efd;
+        transform: scale(1.2);
+    }
+
+    /* تأثير للرحلات الملغاة */
+    .trip-cancelled {
+        opacity: 0.6;
+        filter: grayscale(0.8);
+        pointer-events: none;
+    }
+
+    /* تنسيق السعر */
+    .price-tag {
+        color: #1e293b;
+        font-size: 1.5rem;
+        font-weight: 800;
+    }
+
+    .price-currency {
+        font-size: 0.9rem;
+        color: #64748b;
+        font-weight: 400;
+    }
+
+    /* تحسين شكل الـ Badge */
+    .status-badge {
+        font-size: 0.7rem !important;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        padding: 6px 12px !important;
+    }
+</style>
+
+<input type="hidden" id="TripsCountValue" value="@Model.Trips.Count" />
+
+<div class="row g-4">
+    @if (!Model.Trips.Any())
+    {
+        <div class="no-results-card text-center shadow-sm">
+            <div class="mb-4">
+                <i class="bi bi-bus-front text-muted opacity-25" style="font-size: 5rem;"></i>
+            </div>
+            <h3 class="fw-bold text-dark">No Trips Available</h3>
+            <p class="text-muted mb-4">Sorry, we couldn't find any trips for the selected route or date.</p>
+            <a asp-action="Index" asp-controller="Home" class="btn btn-primary btn-lg rounded-pill px-5 shadow">
+                Try Another Date
+            </a>
+        </div>
+    }
+    else
+    {
+        @foreach (var trip in Model.Trips)
+        {
+            bool isCancelled = trip.Status == "Cancelled";
+            bool isCompleted = trip.Status == "Completed";
+            bool isOpen = trip.Status == "OpenForBooking" && trip.AvailableSeats > 0;
+
+            string cardClass = isCancelled ? "trip-cancelled" : "";
+            string badgeClass = trip.Status switch
+            {
+                "OpenForBooking" => "bg-success-subtle text-success border-success",
+                "Completed" => "bg-primary-subtle text-primary border-primary",
+                "Cancelled" => "bg-danger-subtle text-danger border-danger",
+                _ => "bg-light text-muted"
+            };
+
+            <div class="col-md-7 col-xl-6">
+                <div class="card trip-card h-100 @cardClass" style="border-radius: 24px; overflow: hidden;">
+                    <div class="card-body p-4">
+                        <div class="d-flex justify-content-between align-items-start mb-4">
+                            <span class="badge border rounded-pill status-badge @badgeClass">
+                                <i class="bi @(isOpen ? "bi-record-circle-fill" : "bi-info-circle") me-1"></i>
+                                @trip.Status
+                            </span>
+                            <div class="text-end">
+                                <span class="d-block text-muted small fw-bold">DEPARTURE</span>
+                                <span class="fw-bold text-dark small">@trip.Date.ToString("ddd, dd MMM")</span>
+                            </div>
+                        </div>
+
+                        <div class="row align-items-center mb-4 text-center">
+                            <div class="col-5">
+                                <h5 class="fw-bold text-dark mb-1">@trip.FromCity</h5>
+                                <div class="text-primary fw-bold small">
+                                    <i class="bi bi-clock-fill me-1"></i>@trip.DepartureTime.ToString("hh:mm tt")
+                                </div>
+                            </div>
+                            <div class="col-2">
+                                <div class="route-wrapper">
+                                    <div class="route-line"></div>
+                                    <div class="bus-icon-wrap">
+                                        <i class="bi bi-bus-front fs-5"></i>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-5">
+                                <h5 class="fw-bold text-dark mb-1">@trip.ToCity</h5>
+                                <div class="text-muted fw-bold small">
+                                    <i class="bi bi-clock me-1"></i>@trip.ArrivalTime.ToString("hh:mm tt")
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center bg-light rounded-4 p-3 mb-4">
+                            <div class="small fw-bold text-secondary">
+                                <i class="bi bi-stars text-warning me-1"></i> @trip.BusType
+                            </div>
+                            <div class="seat-info @(trip.AvailableSeats < 5 ? "text-danger fw-bold" : "text-muted") small">
+                                <i class="bi bi-person-bounding-box me-1"></i>
+                                <span id="seats-count-@trip.tripId">@trip.AvailableSeats Seats left</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center mt-auto">
+                            <div>
+                                <div class="price-tag">$@trip.Price<span class="price-currency">/seat</span></div>
+                            </div>
+
+                            <div class="action-area" id="action-@trip.tripId">
+                                @if (isOpen)
+                                {
+                                    <a asp-controller="Trip" asp-action="ShowTrip" asp-route-id="@trip.tripId"
+                                       class="btn btn-dark rounded-pill px-4 py-2 fw-bold shadow-sm">
+                                        Book <i class="bi bi-arrow-right ms-1"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-outline-secondary disabled rounded-pill px-3 py-2 small" style="font-size: 0.8rem;">
+                                        @(isCancelled ? "Cancelled" : "Full / Closed")
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@* <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+<script>
+    // نتحقق أولاً هل الـ connection موجود؟
+    if (typeof connection !== 'undefined') {
+
+        // امسحي أي سطر فيه connection.start() من هنا نهائياً
+
+        connection.on("UpdateSeatStatus", function (tripId, seatIds, status, isFull) {
+            // كود تحديث الكراسي بتاعك
+            console.log("Update received for trip: " + tripId);
+            const seatCountSpan = document.getElementById(`available-seats-${tripId}`);
+            // ... باقي الكود ...
+        });
+
+    } else {
+        console.error("SignalR connection is not defined in the parent page.");
+    }
+</script> *@
